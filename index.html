@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recon Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<style>
+  body { font-family: system-ui; max-width: 480px; margin: auto; padding: 16px; }
+  label { display: block; margin-top: 12px; font-weight: 600; }
+  input, select, button { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; }
+  img.preview { max-width: 100%; margin-top: 8px; border-radius: 8px; display: none; }
+  button { background: #1a73e8; color: #fff; border: 0; border-radius: 8px; margin-top: 16px; font-size: 16px; }
+  #price { font-size: 20px; font-weight: bold; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h2>Vehicle Recon Entry</h2>
+
+<label>VIN</label>
+<input id="vin" placeholder="Enter VIN">
+
+<label>Service</label>
+<select id="service">
+  <option value="" data-price="0">Select service…</option>
+  <option data-price="30">Basic Recon — $30</option>
+  <option data-price="130">Full LMC — $130</option>
+  <option data-price="170">LMC Detail SUV — $170</option>
+  <option data-price="60">Superior Recon — $60</option>
+  <option data-price="85">Superior Recon SUV — $85</option>
+</select>
+<div id="price"></div>
+
+<label>VIN Photo</label>
+<input type="file" id="vinPhoto" accept="image/*" capture="environment">
+<img class="preview" id="vinPreview">
+
+<label>Vehicle Photo</label>
+<input type="file" id="vehiclePhoto" accept="image/*" capture="environment">
+<img class="preview" id="vehiclePreview">
+
+<button id="submit">Save Entry</button>
+
+<script>
+const API_URL = 'YOUR_APPS_SCRIPT_WEB_APP_URL';
+
+const serviceEl = document.getElementById('service');
+serviceEl.onchange = () => {
+  const p = serviceEl.selectedOptions[0].dataset.price;
+  document.getElementById('price').textContent = p > 0 ? `Price: $${p}` : '';
+};
+
+function readAsCompressedBase64(file, previewId) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1280 / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      const prev = document.getElementById(previewId);
+      prev.src = dataUrl; prev.style.display = 'block';
+      resolve(dataUrl);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+let vinPhotoData = '', vehiclePhotoData = '';
+document.getElementById('vinPhoto').onchange = async e =>
+  vinPhotoData = await readAsCompressedBase64(e.target.files[0], 'vinPreview');
+document.getElementById('vehiclePhoto').onchange = async e =>
+  vehiclePhotoData = await readAsCompressedBase64(e.target.files[0], 'vehiclePreview');
+
+document.getElementById('submit').onclick = async () => {
+  const vin = document.getElementById('vin').value.trim();
+  const opt = serviceEl.selectedOptions[0];
+  if (!vin || !opt.dataset.price || opt.dataset.price === '0') {
+    alert('Enter VIN and select a service'); return;
+  }
+  const btn = document.getElementById('submit');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  await fetch(API_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      vin,
+      service: opt.textContent.split('—')[0].trim(),
+      price: opt.dataset.price,
+      vinPhoto: vinPhotoData,
+      vehiclePhoto: vehiclePhotoData
+    })
+  });
+  btn.disabled = false; btn.textContent = 'Save Entry';
+  alert('Saved!');
+  location.reload();
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
